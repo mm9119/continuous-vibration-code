@@ -1,12 +1,23 @@
-function Tt = torque(t,q,dq,m,g,L)
-    theta = q(2);
-    T0=0;
-    Tt = T0 * sin(theta);
+function Tt=torque(t,q,dq,m,g,L)
+theta=q(2);
+Tt=25*sin(theta);
 end
+
+% % Torque
+% function Tt=torque(t,q,dq,m,g,L)
+% Tt=10*sin(2*pi*0.8*t);
+% end
 
 % function Tt=torque(t,q,dq,m,g,L)
 % Tt=15*(t>3);
 % end
+
+% function Tt=torque(t,q,dq,m,g,L)
+% Tt=5*exp(-0.3*t);
+% end
+% 
+% function Tt=torque(t,q,dq,m,g,L)
+% Tt = 0.5*randn(size(t));  
 
 % function Tt = torque(t, q, dq, m, g, L)
 %     % گشتاور رندوم با اثر وزن

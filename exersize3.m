@@ -2,13 +2,13 @@ function exersize3()
 clc;clear;close all;
 
 n = 5;         % تعداد مودها
-L = 2.0;       % طول تیر (m)
-rhoA = 4.0;    % جرم واحد طول (kg/m)
-EI = 1500.0;   % صلابت خمشی (N.m^2)
-k = 10000.0;    % سفتی فنر (N/m)
-c = 300.0;     % ضریب میرایی (N.s/m)
+L = 4.0;       % طول تیر (m)
+rhoA = 5.0;    % جرم واحد طول (kg/m)
+EI = 1000.0;   % صلابت خمشی (N.m^2)
+k = 5000.0;    % سفتی فنر (N/m)
+c = 200.0;     % ضریب میرایی (N.s/m)
 
-%% 2. تشکیل ماتریس‌ها با انتگرال‌گیری مستقیم عددی 
+% 2. تشکیل ماتریس‌ها با انتگرال‌گیری مستقیم عددی 
 M = zeros(n, n);
 C = zeros(n, n);
 K = zeros(n, n);
@@ -36,7 +36,7 @@ for i = 1:n
     end
 end
 
-%% 3. پیش‌تولید سیگنال نویز با استفاده از wgn
+% 3. پیش‌تولید سیگنال نویز با استفاده از wgn
 t_end = 10; 
 t_force = linspace(0, t_end, 5000); 
 
@@ -46,15 +46,21 @@ noise_power_dBW = 25;
 % تولید نویز سفید گاوسی با توان مشخص شده
 noise_vec = wgn(1, length(t_force), noise_power_dBW); 
 
-%% 4. حل معادلات دیفرانسیل با حلگر مخصوص معادلات سخت
+% 4. حل معادلات دیفرانسیل با حلگر مخصوص معادلات سخت
 tspan = [0 t_end]; 
 y0 = zeros(2*n, 1); 
+
+% === تغییر برای ارتعاشات وادار تصادفی ===
+% برای اینکه اثر خالص نیروی رندوم را ببینیم، جابجایی‌های اولیه صفر در نظر گرفته شده‌اند
+y0(1) = 0.0;  
+y0(2) = 0.0;
+% ================================
 
 opts = odeset('MaxStep', 0.005);
 [t, y_out] = ode15s(@(t, y) beam_dyn(t, y, M, C, K, t_force, noise_vec, n, L), tspan, y0, opts);
 
-%% 5. استخراج پاسخ‌ها
-q = y_out(:, 1:n);           
+% 5. استخراج پاسخ‌ها
+q = y_out(:, 1:n);            
 q_dot = y_out(:, n+1:2*n);   
 
 phi_L4 = zeros(n, 1);
@@ -84,7 +90,7 @@ for i = 1:length(t)
     accel_L4(i) = q_ddot' * phi_L4;
 end
 
-%% 6. تحلیل فرکانسی (FFT)
+% 6. تحلیل فرکانسی (FFT)
 Fs = 200; 
 t_uniform = (t(1):1/Fs:t(end))';
 disp_uniform = interp1(t, disp_L4, t_uniform, 'spline');
@@ -96,7 +102,7 @@ P1 = P2(1:floor(L_fft/2)+1);
 P1(2:end-1) = 2*P1(2:end-1);
 f = Fs * (0:floor(L_fft/2)) / L_fft;
 
-%% 7. رسم نمودارها
+% 7. رسم نمودارها
 figure('Name', sprintf('تحلیل سریع ارتعاشات تیر برای %d مود (نویز WGN)', n), 'Color', 'w', 'Position', [10, 50, 1400, 900]);
 
 subplot(4,2,1); plot(t, Force_signal, 'k'); title('1. نیروی تحریک (Force)'); ylabel('F (N)'); grid on;
@@ -106,5 +112,30 @@ subplot(4,2,4); plot(t, disp_L2, 'm'); title('4. جابجایی در x = L/2'); 
 subplot(4,2,5); plot(t, vel_L4, 'g'); title('5. سرعت در x = L/4'); ylabel('v (m/s)'); grid on;
 subplot(4,2,6); plot(t, accel_L4, 'r'); title('6. شتاب در x = L/4'); ylabel('a (m/s^2)'); grid on;
 subplot(4,2,7); plot(disp_L4, vel_L4, 'k'); title('7. فضای فاز در x = L/4'); xlabel('جابجایی (m)'); ylabel('سرعت (m/s)'); grid on;
-subplot(4,2,8); plot(f, P1, 'k', 'LineWidth', 1.2); title('8. محتوای فرکانسی (FFT)'); xlabel('فرکانس (Hz)'); ylabel('دامنه'); xlim([0 30]); grid on;
+subplot(4,2,8); plot(f, P1, 'k', 'LineWidth', 1.2); title('8. محتوای فرکانسی (FFT)'); xlabel('فرکانس (Hz)'); ylabel('دامنه'); xlim([0 50]); grid on;
 
+end
+
+% =========================================================================
+% توابع کمکی
+% =========================================================================
+
+function F = excitation_force(t, t_force, noise_vec)
+    % استخراج مقدار نویز در لحظه t با استفاده از درون‌یابی خطی روی آرایه پیش‌تولید شده
+    F = interp1(t_force, noise_vec, t, 'linear', 0);
+end
+
+function dydt = beam_dyn(t, y, M, C, K, t_force, noise_vec, n, L)
+    F_t = excitation_force(t, t_force, noise_vec);
+    
+    Q = zeros(n, 1);
+    for i = 1:n
+        Q(i) = F_t * sin(i * pi * (L/4) / L);
+    end
+          
+    q = y(1:n);      
+    q_dot = y(n+1:2*n);  
+    
+    q_ddot = M \ (Q - C*q_dot - K*q);
+    dydt = [q_dot; q_ddot];
+end
